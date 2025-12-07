@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calidad del Aire en Lima - 15 Distritos</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1abc9c, #16a085);
+            color: white;
+            padding: 20px;
+            transition: background 1s ease;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .location-title {
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .date {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        .current-air {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .aqi-value {
+            font-size: 80px;
+            font-weight: 300;
+            margin: 10px 0;
+            position: relative;
+        }
+
+        .aqi-label {
+            font-size: 20px;
+            margin: 10px 0 20px;
+            padding: 8px 20px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        .pollutants {
+            font-size: 18px;
+            opacity: 0.9;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .pollutant {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 8px 15px;
+            border-radius: 15px;
+            min-width: 100px;
+        }
+
+        .pollutant-value {
+            font-weight: 600;
+            font-size: 20px;
+            margin-top: 5px;
+        }
+
+        .air-icon {
+            width: 150px;
+            height: 150px;
+            margin: 0 auto 20px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            position: absolute;
+            opacity: 0.5;
+        }
+
+        .main-icon {
+            font-size: 70px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .map-container {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 20px;
+            margin: 30px 0;
+            overflow: hidden;
+            height: 300px;
+            position: relative;
+        }
+
+        .map-title {
+            font-size: 18px;
+            margin-bottom: 15px;
+            font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            border-radius: 15px;
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        .map-overlay {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 2;
+        }
+
+        .map-legend {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .recommendations {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .recommendations-title {
+            font-size: 18px;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+
+        .recommendation {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+
+        .recommendation:last-child {
+            margin-bottom: 0;
+        }
+
+        .rec-icon {
+            font-size: 20px;
+            margin-right: 12px;
+            margin-top: 3px;
+            min-width: 20px;
+            text-align: center;
+        }
+
+        .rec-text {
+            flex: 1;
+        }
+
+        .quality-selector {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .district-selector {
+            margin: 15px 0;
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 5px;
+            scrollbar-width: thin;
+        }
+
+        .district-btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: none;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.3s;
+            flex-shrink: 0;
+        }
+
+        .district-btn.active {
+            background: rgba(255, 255, 255, 0.3);
+            font-weight: 600;
+        }
+
+        /* Colores según calidad del aire */
+        .good { background-color: rgba(46, 204, 113, 0.2); color: #2ecc71; }
+        .moderate { background-color: rgba(241, 196, 15, 0.2); color: #f1c40f; }
+        .sensitive { background-color: rgba(230, 126, 34, 0.2); color: #e67e22; }
+        .unhealthy { background-color: rgba(231, 76, 60, 0.2); color: #e74c3c; }
+        .very-unhealthy { background-color: rgba(142, 68, 173, 0.2); color: #8e44ad; }
+        .hazardous { background-color: rgba(127, 0, 0, 0.2); color: #7f0000; }
+
+        .good-bg { background: linear-gradient(135deg, #1abc9c, #16a085); }
+        .moderate-bg { background: linear-gradient(135deg, #f1c40f, #f39c12); }
+        .sensitive-bg { background: linear-gradient(135deg, #e67e22, #d35400); }
+        .unhealthy-bg { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        .very-unhealthy-bg { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+        .hazardous-bg { background: linear-gradient(135deg, #7f0000, #4a0000); }
+
+        /* Animaciones */
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.6; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 0.6; }
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Scrollbar personalizada */
+        .district-selector::-webkit-scrollbar {
+            height: 5px;
+        }
+
+        .district-selector::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .district-selector::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+        }
+
+        /* Responsive */
+        @media (max-width: 500px) {
+            .aqi-value {
+                font-size: 70px;
+            }
+            .air-icon {
+                width: 130px;
+                height: 130px;
+            }
+            .pollutants {
+                gap: 10px;
+            }
+            .pollutant {
+                min-width: 80px;
+                padding: 6px 10px;
+            }
+            .map-container {
+                height: 250px;
+            }
+            .map-legend {
+                gap: 3px;
+            }
+            .legend-item {
+                font-size: 10px;
+            }
+            .district-btn {
+                padding: 6px 12px;
+                font-size: 13px;
+            }
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            }
+        }
+    </style>
+</head>
+<body class="moderate-bg">
+    <div class="container">
+        <div class="status-bar">
+            <span id="time">9:41</span>
+            <div>
+                <span id="battery">84%</span>
+                <span>🔋</span>
+            </div>
+        </div>
+
+        <div class="header">
+            <div class="location-title">Calidad del Aire en Lima</div>
+            <div class="date" id="current-date"></div>
+        </div>
+
+        <div class="district-selector">
+            <button class="district-btn active" data-district="lima-centro">Centro</button>
+            <button class="district-btn" data-district="miraflores">Miraflores</button>
+            <button class="district-btn" data-district="san-isidro">San Isidro</button>
+            <button class="district-btn" data-district="barranco">Barranco</button>
+            <button class="district-btn" data-district="surco">Surco</button>
+            <button class="district-btn" data-district="san-borja">San Borja</button>
+            <button class="district-btn" data-district="la-molina">La Molina</button>
+            <button class="district-btn" data-district="jesus-maria">Jesús María</button>
+            <button class="district-btn" data-district="magdalena">Magdalena</button>
+            <button class="district-btn" data-district="pueblo-libre">Pueblo Libre</button>
+            <button class="district-btn" data-district="san-miguel">San Miguel</button>
+            <button class="district-btn" data-district="comas">Comas</button>
+            <button class="district-btn" data-district="callao">Callao</button>
+            <button class="district-btn" data-district="ate">Ate</button>
+            <button class="district-btn" data-district="villa-salvador">Villa Salvador</button>
+        </div>
+
+        <div class="current-air">
+            <div class="location">Lima Centro, Perú</div>
+            <div class="aqi-value">68</div>
+            <div class="aqi-label moderate">Moderada</div>
+            
+            <div class="air-icon">
+                <div class="circle moderate"></div>
+                <div class="circle moderate" style="width: 100px; height: 100px; opacity: 0.3;"></div>
+                <div class="circle moderate" style="width: 80px; height: 80px; opacity: 0.2;"></div>
+                <i class="fas fa-cloud-sun main-icon" style="color: #f1c40f;"></i>
+            </div>
+
+            <div class="pollutants">
+                <div class="pollutant">
+                    <div>PM2.5</div>
+                    <div class="pollutant-value">24 µg/m³</div>
+                </div>
+                <div class="pollutant">
+                    <div>PM10</div>
+                    <div class="pollutant-value">38 µg/m³</div>
+                </div>
+                <div class="pollutant">
+                    <div>NO₂</div>
+                    <div class="pollutant-value">35 µg/m³</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="map-container">
+            <div class="map-title">
+                <span>MAPA DE CALIDAD DEL AIRE</span>
+                <button id="locate-btn" class="district-btn" style="padding: 5px 10px;">
+                    <i class="fas fa-location-arrow"></i>
+                </button>
+            </div>
+            <div id="map"></div>
+            <div class="map-overlay">
+                <div class="map-legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #2ecc71;"></div>
+                        <span>Buena</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #f1c40f;"></div>
+                        <span>Moderada</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #e67e22;"></div>
+                        <span>Sensible</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #e74c3c;"></div>
+                        <span>Dañina</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="recommendations">
+            <div class="recommendations-title">RECOMENDACIONES</div>
+            <div id="recommendations-container">
+                <div class="recommendation">
+                    <div class="rec-icon">⚠️</div>
+                    <div class="rec-text">Evita zonas de alto tráfico como el Centro de Lima durante horas pico.</div>
+                </div>
+                <div class="recommendation">
+                    <div class="rec-icon">😷</div>
+                    <div class="rec-text">Usa mascarilla en días con alta contaminación.</div>
+                </div>
+                <div class="recommendation">
+                    <div class="rec-icon">🌳</div>
+                    <div class="rec-text">Visita áreas verdes para respirar aire más limpio.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Datos de calidad del aire para 15 distritos de Lima
+        const limaDistricts = {
+            "lima-centro": {
+                name: "Lima Centro",
+                aqi: 68,
+                label: "Moderada",
+                color: "moderate",
+                position: [-12.0464, -77.0288],
+                pollutants: {
+                    pm25: "24 µg/m³",
+                    pm10: "38 µg/m³",
+                    no2: "35 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Evita el tráfico del centro en horas pico (7-9am, 6-8pm)",
+                    "Usa rutas alternativas para evitar el Centro Histórico",
+                    "Considera usar transporte público para reducir emisiones"
+                ]
+            },
+            "miraflores": {
+                name: "Miraflores",
+                aqi: 42,
+                label: "Buena",
+                color: "good",
+                position: [-12.1229, -77.0303],
+                pollutants: {
+                    pm25: "12 µg/m³",
+                    pm10: "20 µg/m³",
+                    no2: "18 µg/m³"
+                },
+                icon: "fa-leaf",
+                recommendations: [
+                    "Disfruta de actividades al aire libre en el Malecón",
+                    "La calidad del aire es buena para ejercicio al aire libre",
+                    "Visita los parques y áreas verdes del distrito"
+                ]
+            },
+            "san-isidro": {
+                name: "San Isidro",
+                aqi: 55,
+                label: "Moderada",
+                color: "moderate",
+                position: [-12.0982, -77.0449],
+                pollutants: {
+                    pm25: "18 µg/m³",
+                    pm10: "30 µg/m³",
+                    no2: "25 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Evita la Av. Javier Prado durante horas pico",
+                    "Utiliza el Parque El Olivar para actividades al aire libre",
+                    "Considera caminar o usar bicicleta para distancias cortas"
+                ]
+            },
+            "barranco": {
+                name: "Barranco",
+                aqi: 38,
+                label: "Buena",
+                color: "good",
+                position: [-12.1439, -77.0196],
+                pollutants: {
+                    pm25: "10 µg/m³",
+                    pm10: "18 µg/m³",
+                    no2: "15 µg/m³"
+                },
+                icon: "fa-leaf",
+                recommendations: [
+                    "Ideal para caminatas en el Puente de los Suspiros",
+                    "Disfruta de la brisa marina en el Malecón de Barranco",
+                    "Visita galerías de arte y espacios culturales al aire libre"
+                ]
+            },
+            "surco": {
+                name: "Santiago de Surco",
+                aqi: 58,
+                label: "Moderada",
+                color: "moderate",
+                position: [-12.1500, -76.9900],
+                pollutants: {
+                    pm25: "20 µg/m³",
+                    pm10: "32 µg/m³",
+                    no2: "28 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Evita la Av. Caminos del Inca durante horas pico",
+                    "Visita el Parque de la Amistad temprano por la mañana",
+                    "Usa el Metropolitano para desplazamientos largos"
+                ]
+            },
+            "san-borja": {
+                name: "San Borja",
+                aqi: 48,
+                label: "Buena",
+                color: "good",
+                position: [-12.0950, -77.0075],
+                pollutants: {
+                    pm25: "14 µg/m³",
+                    pm10: "24 µg/m³",
+                    no2: "20 µg/m³"
+                },
+                icon: "fa-leaf",
+                recommendations: [
+                    "Disfruta de los parques lineales para hacer ejercicio",
+                    "Visita el Museo de la Nación durante días con mayor contaminación",
+                    "Usa la ciclovía de la Av. Aviación para desplazamientos"
+                ]
+            },
+            "la-molina": {
+                name: "La Molina",
+                aqi: 35,
+                label: "Buena",
+                color: "good",
+                position: [-12.0720, -76.9474],
+                pollutants: {
+                    pm25: "8 µg/m³",
+                    pm10: "16 µg/m³",
+                    no2: "12 µg/m³"
+                },
+                icon: "fa-leaf",
+                recommendations: [
+                    "Calidad del aire excelente para actividades al aire libre",
+                    "Visita los clubes y áreas deportivas del distrito",
+                    "Disfruta de los parques locales con tu familia"
+                ]
+            },
+            "jesus-maria": {
+                name: "Jesús María",
+                aqi: 72,
+                label: "Moderada",
+                color: "moderate",
+                position: [-12.0800, -77.0500],
+                pollutants: {
+                    pm25: "26 µg/m³",
+                    pm10: "40 µg/m³",
+                    no2: "35 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Evita la Av. Salaverry durante horas de tráfico intenso",
+                    "Utiliza el Parque de la Reserva durante las mañanas",
+                    "Considera usar transporte público en lugar de vehículo particular"
+                ]
+            },
+            "magdalena": {
+                name: "Magdalena del Mar",
+                aqi: 52,
+                label: "Moderada",
+                color: "moderate",
+                position: [-12.0960, -77.0700],
+                pollutants: {
+                    pm25: "17 µg/m³",
+                    pm10: "28 µg/m³",
+                    no2: "22 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Disfruta de la Costa Verde temprano en la mañana",
+                    "Evita la Av. Brasil durante horas pico",
+                    "Visita el Parque Mariscal Castilla para actividades al aire libre"
+                ]
+            },
+            "pueblo-libre": {
+                name: "Pueblo Libre",
+                aqi: 65,
+                label: "Moderada",
+                color: "moderate",
+                position: [-12.0700, -77.0620],
+                pollutants: {
+                    pm25: "23 µg/m³",
+                    pm10: "36 µg/m³",
+                    no2: "30 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Visita el Museo Larco durante días con mayor contaminación",
+                    "Evita la Av. La Marina durante horas pico",
+                    "Utiliza el Parque El Carmen para actividades recreativas"
+                ]
+            },
+            "san-miguel": {
+                name: "San Miguel",
+                aqi: 82,
+                label: "Moderada",
+                color: "moderate",
+                position: [-12.0750, -77.0920],
+                pollutants: {
+                    pm25: "29 µg/m³",
+                    pm10: "42 µg/m³",
+                    no2: "37 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Evita la zona del aeropuerto durante días con alta contaminación",
+                    "Utiliza el Parque de las Leyendas temprano por la mañana",
+                    "Considera usar transporte público para llegar a la UNMSM"
+                ]
+            },
+            "comas": {
+                name: "Comas",
+                aqi: 85,
+                label: "Moderada",
+                color: "moderate",
+                position: [-11.9317, -77.0622],
+                pollutants: {
+                    pm25: "28 µg/m³",
+                    pm10: "45 µg/m³",
+                    no2: "38 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Evita quemar basura o residuos al aire libre",
+                    "Usa transporte público para reducir emisiones",
+                    "Considera usar mascarilla en días con alta contaminación"
+                ]
+            },
+            "callao": {
+                name: "Callao",
+                aqi: 105,
+                label: "Dañina para grupos sensibles",
+                color: "sensitive",
+                position: [-12.0560, -77.1318],
+                pollutants: {
+                    pm25: "38 µg/m³",
+                    pm10: "55 µg/m³",
+                    no2: "52 µg/m³"
+                },
+                icon: "fa-exclamation-triangle",
+                recommendations: [
+                    "Grupos sensibles deben evitar actividades al aire libre prolongadas",
+                    "Evita zonas cercanas al puerto y aeropuerto",
+                    "Usa mascarilla en días con alta contaminación"
+                ]
+            },
+            "ate": {
+                name: "Ate",
+                aqi: 92,
+                label: "Moderada",
+                color: "moderate",
+                position: [-12.0266, -76.8874],
+                pollutants: {
+                    pm25: "32 µg/m³",
+                    pm10: "48 µg/m³",
+                    no2: "40 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Evita zonas industriales durante el día",
+                    "Usa rutas alternativas para evitar tráfico pesado",
+                    "Considera actividades en espacios cerrados cuando la calidad del aire sea baja"
+                ]
+            },
+            "villa-salvador": {
+                name: "Villa Salvador",
+                aqi: 95,
+                label: "Moderada",
+                color: "moderate",
+                position: [-12.1800, -76.9500],
+                pollutants: {
+                    pm25: "33 µg/m³",
+                    pm10: "50 µg/m³",
+                    no2: "42 µg/m³"
+                },
+                icon: "fa-cloud-sun",
+                recommendations: [
+                    "Evita actividades al aire libre durante horas de mayor contaminación",
+                    "Usa transporte público para reducir emisiones",
+                    "Visita el Parque Huayna Cápac durante las mañanas"
+                ]
+            }
+        };
+
+        // Elementos del DOM
+        const timeElement = document.getElementById('time');
+        const batteryElement = document.getElementById('battery');
+        const dateElement = document.getElementById('current-date');
+        const locationElement = document.querySelector('.location');
+        const aqiValueElement = document.querySelector('.aqi-value');
+        const aqiLabelElement = document.querySelector('.aqi-label');
+        const airIconElement = document.querySelector('.air-icon');
+        const pollutantsElement = document.querySelector('.pollutants');
+        const recommendationsContainer = document.getElementById('recommendations-container');
+        const bodyElement = document.body;
+        const locateBtn = document.getElementById('locate-btn');
+        const districtButtons = document.querySelectorAll('.district-btn');
+
+        // Variables para el mapa
+        let map;
+        let markers = [];
+        let currentDistrict = "lima-centro";
+
+        // Formatear fecha actual
+        function getCurrentDate() {
+            const now = new Date();
+            const options = { weekday: 'long', day: 'numeric', month: 'long' };
+            return now.toLocaleDateString('es-PE', options);
+        }
+
+        // Actualizar hora y batería
+        function updateDateTime() {
+            const now = new Date();
+            timeElement.textContent = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            
+            // Simular batería (disminuye 1% cada minuto)
+            const batteryLevel = Math.max(0, 84 - Math.floor(now.getMinutes()));
+            batteryElement.textContent = `${batteryLevel}%`;
+        }
+
+        // Inicializar el mapa centrado en Lima
+        function initMap() {
+            // Crear mapa centrado en Lima
+            map = L.map('map').setView([-12.0464, -77.0428], 11);
+            
+            // Añadir capa de OpenStreetMap con un estilo más claro
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 18
+            }).addTo(map);
+            
+            // Añadir botón de localización
+            locateBtn.addEventListener('click', () => {
+                const districtData = limaDistricts[currentDistrict];
+                map.setView(districtData.position, 13);
+            });
+            
+            // Añadir marcadores para cada distrito
+            Object.keys(limaDistricts).forEach(districtKey => {
+                const district = limaDistricts[districtKey];
+                
+                // Crear icono personalizado
+                const icon = L.divIcon({
+                    className: 'air-marker',
+                    html: `<div style="background: ${getColorForAqi(district.aqi)}; 
+                            width: 30px; 
+                            height: 30px; 
+                            border-radius: 50%; 
+                            display: flex; 
+                            align-items: center; 
+                            justify-content: center;
+                            color: white;
+                            font-weight: bold;
+                            border: 2px solid white;
+                            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+                            cursor: pointer;">
+                            ${district.aqi}
+                          </div>`,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
+                
+                // Crear marcador
+                const marker = L.marker(district.position, { icon: icon }).addTo(map);
+                
+                // Añadir popup
+                marker.bindPopup(`
+                    <div style="text-align: center;">
+                        <div style="font-weight: bold; font-size: 16px; margin-bottom: 5px;">${district.name}</div>
+                        <div style="margin-bottom: 8px; font-size: 24px; color: ${getColorForAqi(district.aqi)}; font-weight: bold;">${district.aqi} AQI</div>
+                        <div style="display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.1); padding: 5px; border-radius: 10px;">
+                            <div style="background: ${getColorForAqi(district.aqi)}; 
+                                width: 15px; 
+                                height: 15px; 
+                                border-radius: 50%; 
+                                margin-right: 5px;">
+                            </div>
+                            <span>${district.label}</span>
+                        </div>
+                    </div>
+                `);
+                
+                markers.push(marker);
+            });
+        }
+
+        // Obtener color según valor AQI
+        function getColorForAqi(aqi) {
+            if (aqi <= 50) return "#2ecc71";
+            if (aqi <= 100) return "#f1c40f";
+            if (aqi <= 150) return "#e67e22";
+            if (aqi <= 200) return "#e74c3c";
+            if (aqi <= 300) return "#8e44ad";
+            return "#7f0000";
+        }
+
+        // Obtener clase de color según valor AQI
+        function getColorClass(aqi) {
+            if (aqi <= 50) return "good";
+            if (aqi <= 100) return "moderate";
+            if (aqi <= 150) return "sensitive";
+            if (aqi <= 200) return "unhealthy";
+            if (aqi <= 300) return "very-unhealthy";
+            return "hazardous";
+        }
+
+        // Actualizar la interfaz con datos del distrito
+        function updateDistrictData(districtKey) {
+            const districtData = limaDistricts[districtKey];
+            
+            // Actualizar datos principales
+            locationElement.textContent = districtData.name + ", Perú";
+            aqiValueElement.textContent = districtData.aqi;
+            aqiLabelElement.textContent = districtData.label;
+            
+            // Actualizar clases para el color
+            const colorClass = getColorClass(districtData.aqi);
+            aqiLabelElement.className = "aqi-label " + colorClass;
+            
+            // Actualizar icono principal
+            const icon = airIconElement.querySelector('.main-icon');
+            icon.className = "fas " + districtData.icon + " main-icon";
+            icon.style.color = getColorForAqi(districtData.aqi);
+            
+            // Actualizar círculos de fondo
+            const circles = airIconElement.querySelectorAll('.circle');
+            circles.forEach(circle => {
+                circle.className = "circle " + colorClass;
+            });
+            
+            // Actualizar contaminantes
+            updatePollutants(districtData);
+            
+            // Actualizar recomendaciones
+            renderRecommendations(districtData.recommendations);
+            
+            // Cambiar fondo
+            bodyElement.className = colorClass + "-bg";
+            
+            // Centrar mapa en el distrito
+            map.setView(districtData.position, 13);
+            
+            // Actualizar botones de distrito
+            districtButtons.forEach(btn => {
+                if (btn.dataset.district === districtKey) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        // Actualizar contaminantes
+        function updatePollutants(data) {
+            pollutantsElement.innerHTML = '';
+            
+            // PM2.5
+            const pm25 = document.createElement('div');
+            pm25.className = 'pollutant';
+            pm25.innerHTML = `<div>PM2.5</div><div class="pollutant-value">${data.pollutants.pm25}</div>`;
+            
+            // PM10
+            const pm10 = document.createElement('div');
+            pm10.className = 'pollutant';
+            pm10.innerHTML = `<div>PM10</div><div class="pollutant-value">${data.pollutants.pm10}</div>`;
+            
+            // NO₂
+            const no2 = document.createElement('div');
+            no2.className = 'pollutant';
+            no2.innerHTML = `<div>NO₂</div><div class="pollutant-value">${data.pollutants.no2}</div>`;
+            
+            pollutantsElement.appendChild(pm25);
+            pollutantsElement.appendChild(pm10);
+            pollutantsElement.appendChild(no2);
+        }
+
+        // Renderizar recomendaciones
+        function renderRecommendations(recommendations) {
+            recommendationsContainer.innerHTML = '';
+            
+            recommendations.forEach(rec => {
+                const recElement = document.createElement('div');
+                recElement.className = 'recommendation';
+                
+                const icon = document.createElement('div');
+                icon.className = 'rec-icon';
+                icon.textContent = '•';
+                
+                const text = document.createElement('div');
+                text.className = 'rec-text';
+                text.textContent = rec;
+                
+                recElement.appendChild(icon);
+                recElement.appendChild(text);
+                
+                recommendationsContainer.appendChild(recElement);
+            });
+        }
+
+        // Inicializar
+        document.addEventListener('DOMContentLoaded', () => {
+            updateDateTime();
+            setInterval(updateDateTime, 60000); // Actualizar cada minuto
+            
+            // Establecer fecha actual
+            dateElement.textContent = getCurrentDate();
+            
+            // Inicializar mapa
+            initMap();
+            
+            // Configurar distrito inicial
+            updateDistrictData(currentDistrict);
+            
+            // Agregar animaciones
+            const circles = document.querySelectorAll('.circle');
+            circles.forEach((circle, index) => {
+                circle.style.animation = `pulse ${3 + index}s infinite ease-in-out`;
+            });
+            
+            const mainIcon = document.querySelector('.main-icon');
+            mainIcon.style.animation = "float 3s infinite ease-in-out";
+            
+            // Event listeners para botones de distrito
+            districtButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentDistrict = btn.dataset.district;
+                    updateDistrictData(currentDistrict);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
